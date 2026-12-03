@@ -36,6 +36,13 @@ jobs:
       - build-manager
     runs-on: ubuntu-24.04
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Only CHANGELOG.md is needed: it becomes the release body, which the Manager
+          # reads as the "what's new" text shown in its update dialog.
+          fetch-depth: 1
+
       - name: Download artifacts
         uses: actions/download-artifact@v8
 
@@ -88,6 +95,7 @@ jobs:
         with:
           tag_name: ${{ inputs.tag }}
           name: ${{ inputs.tag }}
+          body_path: CHANGELOG.md
           target_commitish: main
           make_latest: true
           files: |

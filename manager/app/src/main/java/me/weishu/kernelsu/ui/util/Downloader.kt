@@ -64,7 +64,14 @@ fun checkNewVersion(): LatestVersionInfo {
                 }
                 val body = response.body.string()
                 val json = org.json.JSONObject(body)
-                val changelog = json.optString("body")
+                // Android's JSONObject.optString() turns a JSON null into the literal string
+                // "null", so a release without a description used to render "null" inside the
+                // update dialog. Treat a missing/empty body as "no changelog".
+                val changelog = if (json.isNull("body")) {
+                    ""
+                } else {
+                    json.optString("body").takeUnless { it == "null" }.orEmpty()
+                }
 
                 val assets = json.getJSONArray("assets")
                 for (i in 0 until assets.length()) {
