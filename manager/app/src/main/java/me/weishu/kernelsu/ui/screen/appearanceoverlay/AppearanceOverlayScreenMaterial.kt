@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Palette
@@ -59,6 +60,7 @@ import me.weishu.kernelsu.ui.component.material.SegmentedItemContainer
 import me.weishu.kernelsu.ui.component.material.SegmentedListItem
 import me.weishu.kernelsu.ui.component.material.TopBarBackButton
 import me.weishu.kernelsu.ui.component.material.expressiveTopAppBarColors
+import me.weishu.kernelsu.ui.component.appearance.OverlayPresets
 import me.weishu.kernelsu.ui.util.AppearanceColorMode
 import me.weishu.kernelsu.ui.util.AppearanceColorToken
 import me.weishu.kernelsu.ui.util.AppearanceEffectKey
@@ -142,6 +144,31 @@ internal fun AppearanceOverlayScreenMaterial(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                SegmentedColumn(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    item {
+                        SectionHeader(
+                            title = stringResource(R.string.appearance_section_presets),
+                            summary = stringResource(R.string.appearance_section_presets_summary),
+                            icon = Icons.Rounded.AutoAwesome,
+                        )
+                    }
+                    OverlayPresets.forEach { preset ->
+                        item {
+                            SegmentedListItem(
+                                onClick = {
+                                    actions.onUpdate(preset.data.copy(image = data.image))
+                                },
+                                headlineContent = { Text(stringResource(preset.titleRes)) },
+                                supportingContent = {
+                                    Text(stringResource(R.string.appearance_preset_apply_summary))
+                                },
                             )
                         }
                     }

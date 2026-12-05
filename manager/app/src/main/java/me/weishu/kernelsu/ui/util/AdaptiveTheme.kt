@@ -1,6 +1,10 @@
 package me.weishu.kernelsu.ui.util
 
+import android.content.Context
+import android.content.res.Configuration
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import me.weishu.kernelsu.data.repository.SettingsRepository
@@ -31,6 +35,14 @@ data class AdaptiveThemeDraft(
         get() = light != null && dark != null
 
     fun variant(dark: Boolean): AdaptiveThemeVariantState? = if (dark) this.dark else light
+}
+
+/** Effective light/dark mode for adaptive variant selection (forced mode wins over the system). */
+fun isEffectiveDarkMode(context: Context, repo: SettingsRepository): Boolean {
+    val mode = ColorMode.fromValue(repo.themeMode)
+    val systemDark = context.resources.configuration.uiMode and
+        Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    return mode.isDark || (mode.isSystem && systemDark)
 }
 
 /**
@@ -74,7 +86,7 @@ object AdaptiveThemeStore {
         repo.adaptiveDraftJson = json.encodeToString(AdaptiveThemeDraft.serializer(), draft)
     }
 
-    fun clearDraft(repo: SettingsRepository) {
+    private fun clearDraft(repo: SettingsRepository) {
         repo.adaptiveDraftJson = ""
     }
 
@@ -235,5 +247,227 @@ object AdaptiveThemeStore {
         apply(repo, state.variant(dark), includeChrome = false)
         repo.adaptiveAppliedMode = mode
         return true
+    }
+
+    /**
+     * Capture the current appearance into the light/dark draft half. The caller owns the UI
+     * state; the store owns image staging and draft persistence (SukiSU captureAdaptiveDraft).
+     */
+    suspend fun captureDraft(
+        context: Context,
+        repo: SettingsRepository,
+        dark: Boolean,
+    ): Result<AdaptiveThemeDraft> = withContext(Dispatchers.IO) {
+        runCatching {
+            val variant = buildDraftVariant(context, repo, dark)
+                ?: error("Could not capture the appearance")
+            val current = loadDraft(repo) ?: AdaptiveThemeDraft()
+            val updated = if (dark) current.copy(dark = variant) else current.copy(light = variant)
+            saveDraft(repo, updated)
+            updated
+        }
+    }
+
+    /** Promote both draft halves and activate the matching one (SukiSU applyAdaptiveDraft). */
+    suspend fun applyDraft(
+        context: Context,
+        repo: SettingsRepository,
+    ): Result<AdaptiveThemeState> = withContext(Dispatchers.IO) {
+        runCatching {
+            val draft = loadDraft(repo) ?: error("Adaptive draft is missing")
+            require(draft.complete) { "Adaptive draft is incomplete" }
+            val light = promoteDraftVariant(context, draft.light, dark = false)
+                ?: error("Could not promote the light variant")
+            val dark = promoteDraftVariant(context, draft.dark, dark = true)
+                ?: error("Could not promote the dark variant")
+            val state = AdaptiveThemeState(light = light, dark = dark)
+            save(repo, state)
+            val useDark = isEffectiveDarkMode(context, repo)
+            apply(repo, state.variant(useDark))
+            repo.adaptiveAppliedMode = if (useDark) 1 else 0
+            state
+        }
+    }
+
+    /** Clear the draft JSON and its staged images (SukiSU clearAdaptiveDraft). */
+    suspend fun discardDraft(
+        context: Context,
+        repo: SettingsRepository,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            clearDraft(repo)
+            ImageStorage.clearAdaptiveBackground(context, dark = false, draft = true)
+            ImageStorage.clearAdaptiveBackground(context, dark = true, draft = true)
+            ImageStorage.clearAdaptiveHomeCardImage(context, dark = false, draft = true)
+            ImageStorage.clearAdaptiveHomeCardImage(context, dark = true, draft = true)
+            ImageStorage.clearAdaptiveHomeCardStickers(context, dark = false, draft = true)
+            ImageStorage.clearAdaptiveHomeCardStickers(context, dark = true, draft = true)
+            Unit
+        }
+    }
+
+    private suspend fun buildDraftVariant(
+        context: Context,
+        repo: SettingsRepository,
+        dark: Boolean,
+    ): AdaptiveThemeVariantState? = withContext(Dispatchers.IO) {
+        runCatching {
+            val backgroundSource = when {
+                repo.useSystemWallpaper ->
+                    ImageStorage.systemWallpaperFile(context).takeIf { it.isFile }
+
+                repo.customBackgroundUri.isNotBlank() ->
+                    File(repo.customBackgroundUri).takeIf { it.isFile }
+
+                else -> null
+            }
+            val backgroundPath = if (backgroundSource != null) {
+                val staged = ImageStorage.stageFile(context, backgroundSource)
+                    ?: error("Could not stage the background")
+                ImageStorage.replaceAdaptiveBackground(
+                    context,
+                    File(staged),
+                    dark,
+                    draft = true,
+                ) ?: error("Could not save the background")
+            } else {
+                ImageStorage.clearAdaptiveBackground(context, dark, draft = true)
+                ""
+            }
+
+            val cardSource = repo.homeCardImagePath
+                .takeIf { it.isNotBlank() }
+                ?.let { File(it).takeIf { file -> file.isFile } }
+            val cardPath = if (cardSource != null) {
+                val staged = ImageStorage.stageFile(context, cardSource)
+                    ?: error("Could not stage the card image")
+                ImageStorage.replaceAdaptiveHomeCardImage(
+                    context,
+                    File(staged),
+                    dark,
+                    draft = true,
+                ) ?: error("Could not save the card image")
+            } else {
+                ImageStorage.clearAdaptiveHomeCardImage(context, dark, draft = true)
+                ""
+            }
+
+            ImageStorage.clearAdaptiveHomeCardStickers(context, dark, draft = true)
+            val stickers = repo.homeCardStickers.mapIndexedNotNull { index, sticker ->
+                val source = File(sticker.path).takeIf { it.isFile }
+                    ?: return@mapIndexedNotNull null
+                val staged = ImageStorage.stageFile(context, source)
+                    ?: return@mapIndexedNotNull null
+                ImageStorage.importAdaptiveHomeCardSticker(
+                    context,
+                    File(staged),
+                    dark,
+                    index,
+                    draft = true,
+                )?.let { path ->
+                    HomeCardSticker(path = path, transform = sticker.transform.coerced())
+                }
+            }.take(HomeCardSticker.MAX_COUNT)
+
+            AdaptiveThemeVariantState(
+                data = ThemeVariantData(
+                    themeMode = repo.themeMode,
+                    miuixMonet = repo.miuixMonet,
+                    keyColor = repo.keyColor,
+                    colorStyle = repo.colorStyle,
+                    colorSpec = repo.colorSpec,
+                    cardBackgroundAlphaPercent = repo.cardBackgroundAlphaPercent,
+                    customBackgroundBlurPercent = repo.customBackgroundBlurPercent,
+                    customBackgroundScrimPercent = repo.customBackgroundScrimPercent,
+                    hasBackground = backgroundPath.isNotEmpty(),
+                    hasCardBackground = cardPath.isNotEmpty(),
+                    hideHomeCardStatusText = repo.hideHomeCardStatusText,
+                    hideHomeCardDecoration = repo.hideHomeCardDecoration,
+                    homeCardStickerTransforms = stickers.map { it.transform },
+                    homeLayout = repo.homeLayout,
+                    homeStatusAlignment = repo.homeStatusAlignment,
+                    homeStatusScale = repo.homeStatusScale,
+                    homePillScale = repo.homePillScale,
+                    homeStatusWidthFraction = repo.homeStatusWidthFraction,
+                    homeCardImageStyle = repo.homeCardImageStyle,
+                    showHomeCardImageWithoutBackground = repo.showHomeCardImageWithoutBackground,
+                    uiMode = repo.uiMode,
+                    enableFloatingBottomBar = repo.enableFloatingBottomBar,
+                    enableFloatingBottomBarBlur = repo.enableFloatingBottomBarBlur,
+                    enableNavigationBadge = repo.enableNavigationBadge,
+                    enablePredictiveBack = repo.enablePredictiveBack,
+                    enableSwipeDismiss = repo.enableSwipeDismiss,
+                    enableBlur = repo.enableBlur,
+                    enableProgressiveBlur = repo.enableProgressiveBlur,
+                    pagerInterceptionMode = repo.pagerInterceptionMode,
+                    pageScale = repo.pageScale,
+                    moduleDescriptionMaxLines = repo.moduleDescriptionMaxLines,
+                ),
+                backgroundPath = backgroundPath,
+                cardBackgroundPath = cardPath,
+                stickers = stickers,
+            )
+        }.getOrNull()
+    }
+
+    private suspend fun promoteDraftVariant(
+        context: Context,
+        variant: AdaptiveThemeVariantState?,
+        dark: Boolean,
+    ): AdaptiveThemeVariantState? = withContext(Dispatchers.IO) {
+        if (variant == null) return@withContext null
+        runCatching {
+            val backgroundSource = variant.backgroundPath
+                .takeIf { it.isNotBlank() }
+                ?.let { File(it).takeIf { file -> file.isFile } }
+            check(variant.data.hasBackground != true || backgroundSource != null) {
+                "Draft background is missing"
+            }
+            val backgroundPath = backgroundSource
+                ?.let { ImageStorage.stageFile(context, it) }
+                ?.let { staged ->
+                    ImageStorage.replaceAdaptiveBackground(context, File(staged), dark)
+                }
+                ?: run {
+                    ImageStorage.clearAdaptiveBackground(context, dark)
+                    ""
+                }
+            val cardSource = variant.cardBackgroundPath
+                .takeIf { it.isNotBlank() }
+                ?.let { File(it).takeIf { file -> file.isFile } }
+            check(variant.data.hasCardBackground != true || cardSource != null) {
+                "Draft card background is missing"
+            }
+            val cardPath = cardSource
+                ?.let { ImageStorage.stageFile(context, it) }
+                ?.let { staged ->
+                    ImageStorage.replaceAdaptiveHomeCardImage(context, File(staged), dark)
+                }
+                ?: run {
+                    ImageStorage.clearAdaptiveHomeCardImage(context, dark)
+                    ""
+                }
+            ImageStorage.clearAdaptiveHomeCardStickers(context, dark)
+            val stickers = variant.stickers.mapIndexedNotNull { index, sticker ->
+                val staged = ImageStorage.stageFile(context, File(sticker.path))
+                    ?: return@mapIndexedNotNull null
+                ImageStorage.importAdaptiveHomeCardSticker(
+                    context,
+                    File(staged),
+                    dark,
+                    index,
+                )?.let { path -> HomeCardSticker(path = path, transform = sticker.transform) }
+            }
+            AdaptiveThemeVariantState(
+                data = variant.data.copy(
+                    hasBackground = backgroundPath.isNotEmpty(),
+                    hasCardBackground = cardPath.isNotEmpty(),
+                    homeCardStickerTransforms = stickers.map { it.transform },
+                ),
+                backgroundPath = backgroundPath,
+                cardBackgroundPath = cardPath,
+                stickers = stickers,
+            )
+        }.getOrNull()
     }
 }

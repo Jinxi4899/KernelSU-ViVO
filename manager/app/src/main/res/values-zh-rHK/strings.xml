@@ -561,6 +561,12 @@
 <string name="appearance_color_card">卡片底色</string>
 <string name="appearance_color_outline">描邊與分隔線</string>
 <string name="appearance_color_error">錯誤色</string>
+<string name="appearance_section_presets">預設</string>
+<string name="appearance_section_presets_summary">適合背景圖上閱讀的現成文字配色</string>
+<string name="appearance_preset_apply_summary">替換顏色覆蓋，保留圖片效果</string>
+<string name="appearance_overlay_preset_dark_background">深色背景：白字</string>
+<string name="appearance_overlay_preset_light_background">淺色背景：黑字</string>
+<string name="appearance_overlay_preset_secondary">增強次要文字對比度</string>
 <string name="appearance_section_text_colors">文字顏色</string>
 <string name="appearance_section_text_colors_summary">標題、內文、停用狀態和強調色表面使用的字體顏色</string>
 <string name="appearance_section_palette">配色角色</string>
