@@ -1,7 +1,6 @@
 package me.weishu.kernelsu.ui.theme.themepackage
 
 import android.content.Context
-import android.content.res.Configuration
 import android.net.Uri
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
@@ -13,7 +12,6 @@ import me.weishu.kernelsu.data.repository.SettingsRepository
 import me.weishu.kernelsu.data.repository.SettingsRepositoryImpl
 import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.ui.screen.settings.ThemePackageOptions
-import me.weishu.kernelsu.ui.theme.ColorMode
 import me.weishu.kernelsu.ui.theme.CustomTextGroup
 import me.weishu.kernelsu.ui.theme.CustomTextKey
 import me.weishu.kernelsu.ui.theme.customTextsInGroups
@@ -38,6 +36,7 @@ import me.weishu.kernelsu.ui.util.ThemePackageData
 import me.weishu.kernelsu.ui.util.ThemePackageStorage
 import me.weishu.kernelsu.ui.util.ThemePackageVariantExport
 import me.weishu.kernelsu.ui.util.ThemeTrialManager
+import me.weishu.kernelsu.ui.util.isEffectiveDarkMode
 
 /**
  * Aggregates the theme package lifecycle: import, permanent apply with rollback, trial,
@@ -361,7 +360,7 @@ class ThemePackageManager(
         }
 
         if (adaptiveState != null) {
-            val dark = isEffectiveDarkMode()
+            val dark = isEffectiveDarkMode(context, repo)
             AdaptiveThemeStore.apply(repo, adaptiveState.variant(dark))
             repo.adaptiveAppliedMode = if (dark) 1 else 0
         }
@@ -1180,15 +1179,6 @@ class ThemePackageManager(
     private fun deactivateAdaptiveTheme() {
         if (!AdaptiveThemeStore.isActive(repo)) return
         AdaptiveThemeStore.clear(repo)
-    }
-
-    private fun isSystemDarkMode(): Boolean =
-        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-            Configuration.UI_MODE_NIGHT_YES
-
-    private fun isEffectiveDarkMode(): Boolean {
-        val mode = ColorMode.fromValue(repo.themeMode)
-        return mode.isDark || (mode.isSystem && isSystemDarkMode())
     }
 
     // Store packages are built for the source manager and may embed its brand in user-facing

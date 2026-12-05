@@ -59,6 +59,7 @@ fun MaterialExpressivePalette(
         colorScheme = overlaidScheme,
         motionScheme = MotionScheme.expressive(),
         typography = Typography,
+        shapes = Shapes,
         content = content,
     )
 }
@@ -108,6 +109,7 @@ fun MaterialKernelSUTheme(
         colorScheme = glassScheme,
         motionScheme = MotionScheme.expressive(),
         typography = Typography,
+        shapes = Shapes,
         content = {
             MonetColorsProvider.UpdateCss(glassScheme)
             content()

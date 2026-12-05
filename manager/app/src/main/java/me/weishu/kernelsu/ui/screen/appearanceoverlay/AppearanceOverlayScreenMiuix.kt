@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Palette
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import me.weishu.kernelsu.R
 import me.weishu.kernelsu.ui.theme.LocalBackgroundImagePath
 import me.weishu.kernelsu.ui.theme.LocalEnableBlur
+import me.weishu.kernelsu.ui.component.appearance.OverlayPresets
 import me.weishu.kernelsu.ui.util.AppearanceColorMode
 import me.weishu.kernelsu.ui.util.AppearanceColorToken
 import me.weishu.kernelsu.ui.util.AppearanceEffectKey
@@ -202,6 +204,26 @@ internal fun AppearanceOverlayScreenMiuix(
                                 },
                                 selectedTabIndex = modeIndex,
                                 onTabSelected = { modeIndex = it },
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Spacer(Modifier.height(12.dp))
+                    OverlayCard(
+                        title = stringResource(R.string.appearance_section_presets),
+                        summary = stringResource(R.string.appearance_section_presets_summary),
+                        icon = Icons.Rounded.AutoAwesome,
+                    ) {
+                        OverlayPresets.forEachIndexed { index, preset ->
+                            if (index > 0) HorizontalDivider()
+                            BasicComponent(
+                                title = stringResource(preset.titleRes),
+                                summary = stringResource(R.string.appearance_preset_apply_summary),
+                                onClick = {
+                                    actions.onUpdate(preset.data.copy(image = data.image))
+                                },
                             )
                         }
                     }

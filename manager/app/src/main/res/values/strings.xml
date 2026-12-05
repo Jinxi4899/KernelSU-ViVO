@@ -976,7 +976,13 @@
     <string name="appearance_color_card">Card surface</string>
     <string name="appearance_color_outline">Outline and dividers</string>
     <string name="appearance_color_error">Error color</string>
-    <string name="appearance_section_text_colors">Text colors</string>
+        <string name="appearance_section_presets">Presets</string>
+    <string name="appearance_section_presets_summary">Ready-made text colors for readable content over a background image</string>
+    <string name="appearance_preset_apply_summary">Replace the color overrides; image effects are kept</string>
+    <string name="appearance_overlay_preset_dark_background">Dark background: white text</string>
+    <string name="appearance_overlay_preset_light_background">Light background: black text</string>
+    <string name="appearance_overlay_preset_secondary">Boost secondary text contrast</string>
+<string name="appearance_section_text_colors">Text colors</string>
     <string name="appearance_section_text_colors_summary">Font colors used by titles, body text, disabled states and accent surfaces</string>
     <string name="appearance_section_palette">Palette roles</string>
     <string name="appearance_section_palette_summary">Accent, surfaces, cards, outlines and errors</string>
