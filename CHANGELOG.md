@@ -20,6 +20,28 @@ https://api.github.com/repos/Jinxi4899/KernelSU-ViVO/releases/latest 的 body �
 
 - 暂无
 
+## 1.0.8
+
+### 更新内容
+
+- 合入上游 [tiann/KernelSU#4067](https://github.com/tiann/KernelSU/pull/4067)：内核新增 UID 策略快照与变更通知。
+  - 新增 `KSU_IOCTL_GET_UID_POLICY_SNAPSHOT`：读取当前已记录 UID 的授权状态与模块卸载策略，并返回快照代数。
+  - 新增 `KSU_IOCTL_GET_UID_POLICY_EVENT_FD`：通过 poll/read 监听 UID 策略变更，变更可能合并通知。
+  - allowlist、内核侧 Manager 身份跟踪与包观察逻辑同步适配。
+- ksud 新增 UID 策略快照与事件 fd 的调用封装，unload 时同步关闭 `[ksu_uid_policy]` fd。
+- UAPI 版本由 6 升至 7。
+
+### 兼容性
+
+- 本版本需要同时更新 Manager APK 与 LKM：
+  - 新 Manager + 旧 LKM：首页提示需要更新内核；
+  - 新 LKM + 旧 Manager：首页提示需要更新 Manager。
+- Manager 界面与 1.0.7 一致，无 UI 或主题变化。
+
+### 说明
+
+- UID 策略接口目前主要由内核与 ksud 使用，日常授权、模块管理等流程无感知；它为后续 UID 策略的实时同步提供基础。
+
 ## 1.0.6
 
 - 该版本发布时未填写更新说明。
