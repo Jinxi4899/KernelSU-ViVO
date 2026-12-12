@@ -16,10 +16,6 @@ https://api.github.com/repos/Jinxi4899/KernelSU-ViVO/releases/latest 的 body �
 注意：这段 HTML 注释在 Release 页面和 App 里都不会显示，可以放心留在这里当说明用。
 -->
 
-## 未发布
-
-- 暂无
-
 ## 1.0.8
 
 ### 更新内容
@@ -41,7 +37,3 @@ https://api.github.com/repos/Jinxi4899/KernelSU-ViVO/releases/latest 的 body �
 ### 说明
 
 - UID 策略接口目前主要由内核与 ksud 使用，日常授权、模块管理等流程无感知；它为后续 UID 策略的实时同步提供基础。
-
-## 1.0.6
-
-- 该版本发布时未填写更新说明。
